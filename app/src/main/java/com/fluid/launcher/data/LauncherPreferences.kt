@@ -1,0 +1,45 @@
+package com.fluid.launcher.data
+
+import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+private val Context.dataStore by preferencesDataStore(name = "launcher_settings")
+
+data class LauncherSettings(
+    val showHomeLabels: Boolean = true,
+    val monochromeIcons: Boolean = false,
+    val iconSizeDp: Int = 56
+)
+
+class LauncherPreferences(private val context: Context) {
+    val settingsFlow: Flow<LauncherSettings> = context.dataStore.data.map { preferences ->
+        LauncherSettings(
+            showHomeLabels = preferences[SHOW_LABELS] ?: true,
+            monochromeIcons = preferences[MONOCHROME_ICONS] ?: false,
+            iconSizeDp = (preferences[ICON_SIZE] ?: 56).coerceIn(40, 80)
+        )
+    }
+
+    suspend fun setShowHomeLabels(enabled: Boolean) {
+        context.dataStore.edit { it[SHOW_LABELS] = enabled }
+    }
+
+    suspend fun setMonochromeIcons(enabled: Boolean) {
+        context.dataStore.edit { it[MONOCHROME_ICONS] = enabled }
+    }
+
+    suspend fun setIconSize(sizeDp: Int) {
+        context.dataStore.edit { it[ICON_SIZE] = sizeDp.coerceIn(40, 80) }
+    }
+
+    private companion object {
+        val SHOW_LABELS = booleanPreferencesKey("show_home_labels")
+        val MONOCHROME_ICONS = booleanPreferencesKey("monochrome_icons")
+        val ICON_SIZE = intPreferencesKey("icon_size_dp")
+    }
+}

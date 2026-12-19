@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Radim Launcher</string>
+    <string name="accessibility_service_label">Radim Launcher screen lock</string>
+    <string name="accessibility_service_description">Lets the launcher lock the screen when you use its double-tap gesture.</string>
+</resources>
