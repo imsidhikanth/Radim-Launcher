@@ -14,14 +14,15 @@ import androidx.compose.ui.unit.sp
 object NothingColors {
     val Red = Color(0xFFD71921)
     val Black = Color(0xFF000000)
-    val DarkSurface = Color(0xFF141414)
-    val DarkSurfaceElevated = Color(0xFF1F1F1F)
-    val DarkBorder = Color(0xFF2B2B2B)
+    val DarkSurface = Color(0xFF1B1C1D)
+    val DarkSurfaceElevated = Color(0xFF0D0D0D)
+    val DarkBorder = Color(0x1FFFFFFF)
     val White = Color(0xFFFFFFFF)
-    val LightBg = Color(0xFFF4F4F4)
+    val LightBg = Color(0xFFF2F2F2)
     val LightSurface = Color(0xFFFFFFFF)
     val LightSurfaceElevated = Color(0xFFEAEAEA)
-    val LightBorder = Color(0xFFD6D6D6)
+    val LightBorder = Color(0x1F000000)
+    val MutedGray = Color(0xFF8E8E93)
 }
 
 private val NothingDarkScheme = darkColorScheme(
@@ -30,7 +31,7 @@ private val NothingDarkScheme = darkColorScheme(
     surfaceVariant = NothingColors.DarkSurfaceElevated,
     onBackground = NothingColors.White,
     onSurface = NothingColors.White,
-    onSurfaceVariant = Color(0xFFB1B3B3),
+    onSurfaceVariant = NothingColors.MutedGray,
     primary = NothingColors.Red,
     outline = NothingColors.DarkBorder
 )
@@ -49,9 +50,15 @@ private val NothingLightScheme = lightColorScheme(
 val RadimTypography = Typography(
     displayLarge = TextStyle(
         fontFamily = FontFamily.Monospace,
-        fontSize = 52.sp,
+        fontSize = 44.sp,
         fontWeight = FontWeight.Bold,
         letterSpacing = (-1.5).sp
+    ),
+    titleMedium = TextStyle(
+        fontFamily = FontFamily.Monospace,
+        fontSize = 16.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 0.6.sp
     ),
     titleLarge = TextStyle(
         fontFamily = FontFamily.Monospace,

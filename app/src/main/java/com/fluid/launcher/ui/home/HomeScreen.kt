@@ -1,49 +1,48 @@
 package com.fluid.launcher.ui.home
 
-import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.outlined.DoNotDisturbOn
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fluid.launcher.data.AppInfo
 import com.fluid.launcher.data.AppRepository
 import com.fluid.launcher.data.LauncherSettings
+import com.fluid.launcher.data.NothingWidgetAction
+import com.fluid.launcher.data.WidgetActionResolver
 import com.fluid.launcher.ui.library.AppLibraryPage
-import com.fluid.launcher.ui.theme.MotionTokens
 import com.fluid.launcher.ui.theme.NothingColors
-import com.fluid.launcher.ui.widgets.NothingWidgetWall
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import kotlin.math.cos
+import kotlin.math.sin
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     apps: List<AppInfo>,
@@ -52,349 +51,402 @@ fun HomeScreen(
     isDarkTheme: Boolean,
     onExpandNotifications: () -> Unit,
     onToggleTheme: () -> Unit,
+    onToggleMonochrome: (Boolean) -> Unit,
     onOpenSettings: () -> Unit,
     onLockScreen: () -> Unit
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var pageCount by remember { mutableIntStateOf(2) }
-    var isEditMode by remember { mutableStateOf(false) }
-    var contextMenuApp by remember { mutableStateOf<AppInfo?>(null) }
-    val pagerState = rememberPagerState(initialPage = 0, pageCount = { pageCount + 1 })
-    val scale by animateFloatAsState(
-        targetValue = if (isEditMode) 0.86f else 1f,
-        animationSpec = MotionTokens.editModeSpring(),
-        label = "editModeScale"
-    )
-    val dockApps = remember(apps) { apps.filterNot { it.isVirtualSettings }.take(4) }
+    val resolver = remember(context) { WidgetActionResolver(context) }
+    val dockApps = remember(apps) { apps.filterNot(AppInfo::isVirtualSettings).take(4) }
     val gridApps = remember(apps, dockApps) {
-        apps.filter { it.isVirtualSettings } +
-            apps.filterNot { it.isVirtualSettings }.drop(dockApps.size)
+        apps.filter { it.isVirtualSettings } + apps.filterNot(AppInfo::isVirtualSettings).drop(dockApps.size)
     }
-    LaunchedEffect(gridApps.size, settings.gridColumns, settings.gridRows) {
-        val capacity = settings.gridColumns * settings.gridRows
-        val requiredPages = ((gridApps.size + capacity - 1) / capacity).coerceAtLeast(1)
-        pageCount = maxOf(pageCount, requiredPages)
-    }
+    val capacity = settings.gridColumns.coerceIn(4, 5) * settings.gridRows.coerceIn(5, 6)
+    val pageCount = 1 + ((gridApps.size + capacity - 1) / capacity).coerceAtLeast(1)
+    val pagerState = rememberPagerState(pageCount = { pageCount })
+    var showQuickSettings by remember { mutableStateOf(false) }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .pointerInput(Unit) {
-                detectTapGestures(
-                    onLongPress = {
-                        if (pagerState.currentPage < pageCount) isEditMode = !isEditMode
-                    },
-                    onDoubleTap = {
-                        if (!isEditMode) onLockScreen()
-                    }
-                )
-            }
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onBackground
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
+                .padding(horizontal = 18.dp, vertical = 12.dp)
         ) {
             HorizontalPager(
                 state = pagerState,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                    }
+                modifier = Modifier.weight(1f).fillMaxWidth()
             ) { page ->
-                if (page == pageCount) {
-                    AppLibraryPage(
-                        apps = apps,
-                        repository = repository,
-                        monochrome = settings.monochromeIcons,
-                        showLabels = settings.showDrawerLabels,
-                        iconCornerRadiusDp = settings.iconCornerRadiusDp
+                if (page == 0) {
+                    NothingWidgetCanvas(
+                        resolver = resolver,
+                        onExpandNotifications = onExpandNotifications,
+                        onOpenSettings = onOpenSettings
                     )
                 } else {
-                    HomePageContent(
-                        pageIndex = page,
-                        apps = gridApps,
+                    RadimAppGrid(
+                        apps = gridApps.drop((page - 1) * capacity).take(capacity),
                         settings = settings,
-                        repository = repository,
-                        isEditMode = isEditMode,
-                        onExpandNotifications = onExpandNotifications,
-                        onAppLongPress = { contextMenuApp = it },
-                        onDeletePage = {
-                            if (pageCount > 1) {
-                                pageCount--
-                                scope.launch {
-                                    pagerState.animateScrollToPage((page - 1).coerceAtLeast(0))
-                                }
-                            }
-                        }
+                        repository = repository
                     )
                 }
             }
 
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                repeat(pageCount + 1) { index ->
-                    val isCurrent = pagerState.currentPage == index
+                repeat(pageCount) { index ->
+                    val active = pagerState.currentPage == index
                     Box(
                         Modifier
-                            .size(if (isCurrent) 7.dp else 5.dp)
+                            .padding(horizontal = 4.dp)
+                            .size(if (active) 8.dp else 5.dp)
                             .clip(CircleShape)
                             .background(
-                                if (isCurrent) MaterialTheme.colorScheme.onBackground
-                                else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.28f)
+                                if (active) NothingColors.Red
+                                else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.25f)
                             )
                     )
                 }
             }
 
-            if (!isEditMode && pagerState.currentPage < pageCount) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    dockApps.forEach { app ->
-                        FluidAppIcon(
-                            app = app,
-                            repository = repository,
-                            showLabel = false,
-                            monochrome = settings.monochromeIcons,
-                            iconSizeDp = settings.iconSizeDp.dp,
-                            onClick = { repository.launchApp(app) },
-                            onLongClick = { contextMenuApp = app },
-                            modifier = Modifier.weight(1f),
-                            iconCornerRadiusDp = settings.iconCornerRadiusDp
-                        )
-                    }
-                }
-            } else if (isEditMode) {
-                Spacer(Modifier.height(76.dp))
-            }
-        }
-
-        AnimatedVisibility(
-            visible = isEditMode,
-            enter = fadeIn() + slideInVertically { it },
-            exit = fadeOut() + slideOutVertically { it },
-            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
-        ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 12.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(MaterialTheme.colorScheme.surface)
-                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(24.dp))
-                    .padding(vertical = 12.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                EditActionItem(Icons.Outlined.Add, "ADD PAGE") {
-                    pageCount++
-                    scope.launch { pagerState.animateScrollToPage(pageCount - 1) }
-                }
-                EditActionItem(
-                    if (isDarkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                    if (isDarkTheme) "LIGHT" else "DARK",
-                    onToggleTheme
-                )
-                EditActionItem(Icons.Outlined.Settings, "SETTINGS") {
-                    isEditMode = false
-                    onOpenSettings()
-                }
-                EditActionItem(Icons.Outlined.Check, "DONE") { isEditMode = false }
-            }
-        }
-
-        contextMenuApp?.let { app ->
-            ModalBottomSheet(
-                onDismissRequest = { contextMenuApp = null },
-                containerColor = if (isDarkTheme) Color(0xFF0D0D0D) else Color.White,
-                shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-                tonalElevation = 0.dp
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 8.dp)
-                        .navigationBarsPadding()
-                ) {
-                    Text(
-                        text = app.label.uppercase(),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onBackground
+                dockApps.forEach { app ->
+                    FluidAppIcon(
+                        app = app,
+                        repository = repository,
+                        showLabel = false,
+                        monochrome = settings.monochromeIcons,
+                        iconSizeDp = 58.dp,
+                        onClick = { repository.launchApp(app) },
+                        modifier = Modifier.weight(1f),
+                        iconCornerRadiusDp = settings.iconCornerRadiusDp
                     )
-                    Spacer(Modifier.height(12.dp))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 1.dp)
-                    if (app.isVirtualSettings) {
-                        ContextSheetItem("Open Settings") {
-                            contextMenuApp = null
-                            onOpenSettings()
-                        }
-                    } else {
-                        ContextSheetItem("App Info") {
-                            contextMenuApp = null
-                            context.startActivity(
-                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                                    data = Uri.parse("package:${app.packageName}")
-                                }
-                            )
-                        }
-                        ContextSheetItem("Uninstall", isDestructive = true) {
-                            contextMenuApp = null
-                            context.startActivity(
-                                Intent(Intent.ACTION_DELETE).apply {
-                                    data = Uri.parse("package:${app.packageName}")
-                                }
-                            )
-                        }
-                    }
+                }
+                repeat((4 - dockApps.size).coerceAtLeast(0)) {
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .size(58.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surface)
+                    )
                 }
             }
         }
     }
+
+    if (showQuickSettings) {
+        RadimSettingsSheet(
+            isDark = isDarkTheme,
+            monochrome = settings.monochromeIcons,
+            onToggleTheme = onToggleTheme,
+            onToggleMonochrome = onToggleMonochrome,
+            onOpenSettings = onOpenSettings,
+            onDismiss = { showQuickSettings = false }
+        )
+    }
 }
 
 @Composable
-private fun HomePageContent(
-    pageIndex: Int,
-    apps: List<AppInfo>,
-    settings: LauncherSettings,
-    repository: AppRepository,
-    isEditMode: Boolean,
+private fun NothingWidgetCanvas(
+    resolver: WidgetActionResolver,
     onExpandNotifications: () -> Unit,
-    onAppLongPress: (AppInfo) -> Unit,
-    onDeletePage: () -> Unit
+    onOpenSettings: () -> Unit
 ) {
-    val pageCapacity = settings.gridColumns * settings.gridRows
-    val pageApps = remember(apps, pageIndex, pageCapacity) {
-        apps.drop(pageIndex * pageCapacity).take(pageCapacity)
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = System.currentTimeMillis()
+            delay(15_000L)
+        }
     }
+    val hour = remember(now) { SimpleDateFormat("HH", Locale.getDefault()).format(Date(now)) }
+    val minute = remember(now) { SimpleDateFormat("mm", Locale.getDefault()).format(Date(now)) }
+
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .then(
-                if (isEditMode) Modifier
-                    .padding(horizontal = 12.dp, vertical = 4.dp)
-                    .clip(RoundedCornerShape(28.dp))
-                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(28.dp))
-                else Modifier
-            )
-            .padding(horizontal = 24.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (isEditMode && pageIndex > 0) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    Text(
-                        text = "REMOVE PAGE",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = NothingColors.Red,
-                        modifier = Modifier
-                            .clickable(onClick = onDeletePage)
-                            .padding(vertical = 4.dp, horizontal = 8.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth().height(176.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(28.dp))
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(hour, style = MaterialTheme.typography.displayLarge)
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    Text(minute, style = MaterialTheme.typography.displayLarge, color = NothingColors.Red)
+                    Box(
+                        Modifier.size(10.dp).clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                     )
                 }
             }
-            if (pageIndex == 0) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(180.dp)
-                        .verticalScroll(rememberScrollState())
+
+            Column(
+                modifier = Modifier.weight(1.15f).fillMaxHeight(),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                InteractiveWidgetTile(
+                    action = NothingWidgetAction.RECORDER,
+                    resolver = resolver,
+                    modifier = Modifier.fillMaxWidth().weight(1f)
+                )
+                Row(
+                    Modifier.fillMaxWidth().weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    NothingWidgetWall(
-                        onExpandNotifications = onExpandNotifications,
-                        modifier = Modifier.fillMaxWidth()
+                    AnalogDial(Modifier.weight(1f).fillMaxHeight())
+                    QuickActionCircle(
+                        label = "QUICK SETTINGS",
+                        icon = Icons.Outlined.DoNotDisturbOn,
+                        onClick = onExpandNotifications,
+                        modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                 }
-            } else {
-                Text(
-                    text = "PAGE 0${pageIndex + 1}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         }
 
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val rowHeight = maxHeight / settings.gridRows
-            val labelSpace = if (settings.showHomeLabels) 28.dp else 8.dp
-            val iconSize = settings.iconSizeDp.dp.coerceAtMost((rowHeight - labelSpace).coerceAtLeast(24.dp))
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.SpaceEvenly
-            ) {
-                repeat(settings.gridRows) { rowIndex ->
-                    val rowApps = pageApps.drop(rowIndex * settings.gridColumns).take(settings.gridColumns)
-                    Row(
-                        modifier = Modifier.fillMaxWidth().height(rowHeight),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        for (column in 0 until settings.gridColumns) {
-                            val app = rowApps.getOrNull(column)
-                            if (app != null) {
-                                FluidAppIcon(
-                                    app = app,
-                                    repository = repository,
-                                    showLabel = settings.showHomeLabels,
-                                    monochrome = settings.monochromeIcons,
-                                    iconSizeDp = iconSize,
-                                    onClick = { if (!isEditMode) repository.launchApp(app) },
-                                    onLongClick = { onAppLongPress(app) },
-                                    modifier = Modifier.weight(1f),
-                                    iconCornerRadiusDp = settings.iconCornerRadiusDp
-                                )
-                            } else {
-                                Spacer(Modifier.weight(1f))
-                            }
-                        }
-                    }
-                }
-            }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            InteractiveWidgetTile(
+                action = NothingWidgetAction.WEATHER,
+                resolver = resolver,
+                modifier = Modifier.weight(1f).aspectRatio(1f)
+            )
+            QuickActionCircle(
+                label = "GLYPH",
+                icon = Icons.Outlined.Tune,
+                onClick = onExpandNotifications,
+                modifier = Modifier.weight(1f).aspectRatio(1f),
+                accent = true
+            )
+            QuickActionCircle(
+                label = "RADIM SETTINGS",
+                icon = Icons.Outlined.Settings,
+                onClick = onOpenSettings,
+                modifier = Modifier.weight(1f).aspectRatio(1f)
+            )
         }
     }
 }
 
 @Composable
-private fun EditActionItem(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun QuickActionCircle(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    accent: Boolean = false
+) {
     Column(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(if (accent) NothingColors.Red else MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+            .clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 4.dp)
+        verticalArrangement = Arrangement.Center
     ) {
-        Icon(icon, contentDescription = label, tint = MaterialTheme.colorScheme.onBackground, modifier = Modifier.size(20.dp))
+        Icon(
+            icon,
+            contentDescription = label,
+            tint = if (accent) Color.White else MaterialTheme.colorScheme.onSurface
+        )
         Spacer(Modifier.height(4.dp))
         Text(
             label,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1
+            style = MaterialTheme.typography.labelSmall,
+            color = if (accent) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
 
 @Composable
-private fun ContextSheetItem(title: String, isDestructive: Boolean = false, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
+private fun AnalogDial(modifier: Modifier = Modifier) {
+    var calendar by remember { mutableStateOf(Calendar.getInstance()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            calendar = Calendar.getInstance()
+            delay(30_000L)
+        }
+    }
+    val foreground = MaterialTheme.colorScheme.onSurface
+    Box(
+        modifier.clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+            .padding(10.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (isDestructive) NothingColors.Red else MaterialTheme.colorScheme.onBackground
-        )
+        Canvas(Modifier.fillMaxSize()) {
+            val radius = size.minDimension / 2f
+            val center = Offset(size.width / 2f, size.height / 2f)
+            repeat(12) { index ->
+                val angle = Math.toRadians((index * 30 - 90).toDouble())
+                drawCircle(
+                    color = if (index == 0) NothingColors.Red else foreground.copy(alpha = 0.45f),
+                    radius = 2.5f,
+                    center = Offset(
+                        center.x + (radius - 4f) * cos(angle).toFloat(),
+                        center.y + (radius - 4f) * sin(angle).toFloat()
+                    )
+                )
+            }
+            val hour = Math.toRadians(
+                ((calendar.get(Calendar.HOUR) * 30 + calendar.get(Calendar.MINUTE) * 0.5) - 90)
+            )
+            val minute = Math.toRadians((calendar.get(Calendar.MINUTE) * 6 - 90).toDouble())
+            drawLine(
+                foreground,
+                center,
+                Offset(center.x + radius * 0.55f * cos(hour).toFloat(), center.y + radius * 0.55f * sin(hour).toFloat()),
+                strokeWidth = 6f,
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                NothingColors.Red,
+                center,
+                Offset(center.x + radius * 0.72f * cos(minute).toFloat(), center.y + radius * 0.72f * sin(minute).toFloat()),
+                strokeWidth = 3.5f,
+                cap = StrokeCap.Round
+            )
+            drawCircle(NothingColors.Red, radius = 4.5f, center = center)
+        }
+    }
+}
+
+@Composable
+private fun RadimAppGrid(
+    apps: List<AppInfo>,
+    settings: LauncherSettings,
+    repository: AppRepository
+) {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text("RADIM // APPS", style = MaterialTheme.typography.titleMedium)
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val rowHeight = maxHeight / settings.gridRows.coerceIn(5, 6)
+            val columns = settings.gridColumns.coerceIn(4, 5)
+            val iconSize = settings.iconSizeDp.dp.coerceAtMost((rowHeight - 22.dp).coerceAtLeast(24.dp))
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
+                repeat(settings.gridRows.coerceIn(5, 6)) { rowIndex ->
+                    val rowApps = apps.drop(rowIndex * columns).take(columns)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(rowHeight),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        repeat(columns) { columnIndex ->
+                            val app = rowApps.getOrNull(columnIndex)
+                            if (app == null) {
+                                Spacer(Modifier.weight(1f))
+                            } else {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    FluidAppIcon(
+                                        app = app,
+                                        repository = repository,
+                                        showLabel = false,
+                                        monochrome = settings.monochromeIcons,
+                                        iconSizeDp = iconSize,
+                                        onClick = { repository.launchApp(app) },
+                                        iconCornerRadiusDp = settings.iconCornerRadiusDp
+                                    )
+                                    if (settings.showDrawerLabels) {
+                                        Text(
+                                            app.label,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RadimSettingsSheet(
+    isDark: Boolean,
+    monochrome: Boolean,
+    onToggleTheme: () -> Unit,
+    onToggleMonochrome: (Boolean) -> Unit,
+    onOpenSettings: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = MaterialTheme.colorScheme.onSurface
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("RADIMOS SETTINGS", style = MaterialTheme.typography.titleMedium)
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Dark Mode", style = MaterialTheme.typography.bodyMedium)
+                Switch(checked = isDark, onCheckedChange = { onToggleTheme() })
+            }
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Monochrome Icons", style = MaterialTheme.typography.bodyMedium)
+                Switch(checked = monochrome, onCheckedChange = onToggleMonochrome)
+            }
+            TextButton(
+                onClick = {
+                    onDismiss()
+                    onOpenSettings()
+                }
+            ) {
+                Text("MORE SETTINGS", color = NothingColors.Red)
+            }
+        }
     }
 }

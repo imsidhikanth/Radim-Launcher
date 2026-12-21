@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.*
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fluid.launcher.data.AppInfo
 import com.fluid.launcher.data.AppRepository
@@ -17,14 +18,18 @@ import com.fluid.launcher.service.GestureAccessibilityService
 import com.fluid.launcher.ui.home.HomeScreen
 import com.fluid.launcher.ui.settings.SettingsScreen
 import com.fluid.launcher.ui.theme.RadimLauncherTheme
+import com.fluid.launcher.widgets.RadimWidgetHost
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val openSettingsState = mutableStateOf(false)
+    private lateinit var widgetHost: RadimWidgetHost
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         openSettingsState.value = intent.getBooleanExtra(EXTRA_OPEN_SETTINGS, false)
+        widgetHost = RadimWidgetHost(applicationContext)
 
         val repository = AppRepository(applicationContext)
         val preferences = LauncherPreferences(applicationContext)
@@ -71,6 +76,9 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                         onToggleTheme = { isDarkTheme = !isDarkTheme },
+                        onToggleMonochrome = { enabled ->
+                            lifecycleScope.launch { preferences.setMonochromeIcons(enabled) }
+                        },
                         onOpenSettings = { openSettingsState.value = true },
                         onLockScreen = {
                             if (!GestureAccessibilityService.performLockScreen()) {
@@ -88,6 +96,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        runCatching { widgetHost.startListening() }
+            .onFailure { android.util.Log.e(TAG, "Unable to start app widget host", it) }
+    }
+
+    override fun onStop() {
+        runCatching { widgetHost.stopListening() }
+            .onFailure { android.util.Log.e(TAG, "Unable to stop app widget host", it) }
+        super.onStop()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -98,5 +118,6 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_OPEN_SETTINGS = "com.fluid.launcher.OPEN_SETTINGS"
+        private const val TAG = "MainActivity"
     }
 }

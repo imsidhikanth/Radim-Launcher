@@ -25,10 +25,12 @@ jobs:
           gradle-version: "8.9"
       - name: Install Android SDK packages
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-      - name: Build debug APK
+      - name: Build RadimOS APK
         run: gradle --no-daemon :app:assembleDebug
+      - name: Name APK for release
+        run: cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/RadimOS-2.0.0.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: radim-launcher-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: RadimOS-2.0.0
+          path: app/build/outputs/apk/debug/RadimOS-2.0.0.apk
           if-no-files-found: error
