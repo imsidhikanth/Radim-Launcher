@@ -9,6 +9,7 @@ import android.util.Log
 import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import com.fluid.launcher.MainActivity
 import java.util.Locale
 
 class AppRepository(private val context: Context) {
@@ -25,7 +26,7 @@ class AppRepository(private val context: Context) {
             packageManager.queryIntentActivities(query, 0)
         }
 
-        return activities
+        val installed = activities
             .mapNotNull { resolveInfo ->
                 val activity = resolveInfo.activityInfo ?: return@mapNotNull null
                 val label = resolveInfo.loadLabel(packageManager)?.toString()
@@ -42,6 +43,16 @@ class AppRepository(private val context: Context) {
             }
             .distinctBy(AppInfo::packageName)
             .sortedBy { it.label.lowercase(Locale.getDefault()) }
+        val settingsShortcut = AppInfo(
+            label = "Radim Settings",
+            packageName = AppInfo.RADIM_SETTINGS_PKG,
+            activityName = "Settings",
+            sortKey = "radim settings",
+            icon = context.getDrawable(com.fluid.launcher.R.drawable.ic_launcher)
+                ?: error("Radim launcher icon resource is unavailable"),
+            isVirtualSettings = true
+        )
+        return listOf(settingsShortcut) + installed
     }
 
     fun fuzzySearch(apps: List<AppInfo>, query: String): List<AppInfo> {
@@ -59,7 +70,13 @@ class AppRepository(private val context: Context) {
         bitmapIconCache[key]?.let { return it }
 
         return try {
-            val bitmap = context.packageManager.getApplicationIcon(packageName)
+            val drawable = if (packageName == AppInfo.RADIM_SETTINGS_PKG) {
+                context.getDrawable(com.fluid.launcher.R.drawable.ic_launcher)
+                    ?: return null
+            } else {
+                context.packageManager.getApplicationIcon(packageName)
+            }
+            val bitmap = drawable
                 .toBitmap(width = sizePx, height = sizePx)
                 .asImageBitmap()
             bitmapIconCache[key] = bitmap
@@ -71,6 +88,14 @@ class AppRepository(private val context: Context) {
     }
 
     fun launchApp(app: AppInfo) {
+        if (app.isVirtualSettings) {
+            context.startActivity(
+                Intent(context, MainActivity::class.java)
+                    .putExtra(MainActivity.EXTRA_OPEN_SETTINGS, true)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            )
+            return
+        }
         val launchIntent = Intent(Intent.ACTION_MAIN).apply {
             addCategory(Intent.CATEGORY_LAUNCHER)
             setClassName(app.packageName, app.activityName)

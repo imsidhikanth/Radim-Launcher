@@ -18,9 +18,12 @@ import com.fluid.launcher.ui.settings.SettingsScreen
 import com.fluid.launcher.ui.theme.RadimLauncherTheme
 
 class MainActivity : ComponentActivity() {
+    private val openSettingsState = mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        openSettingsState.value = intent.getBooleanExtra(EXTRA_OPEN_SETTINGS, false)
 
         val repository = AppRepository(applicationContext)
         val preferences = LauncherPreferences(applicationContext)
@@ -33,7 +36,7 @@ class MainActivity : ComponentActivity() {
                     .collectAsStateWithLifecycle(initialValue = LauncherSettings())
 
                 var apps by remember { mutableStateOf<List<AppInfo>>(emptyList()) }
-                var showSettings by remember { mutableStateOf(false) }
+                val showSettings by openSettingsState
 
                 LaunchedEffect(Unit) {
                     apps = repository.loadInstalledApps()
@@ -45,8 +48,11 @@ class MainActivity : ComponentActivity() {
                         preferences = preferences,
                         isDarkTheme = isDarkTheme,
                         onToggleTheme = { isDarkTheme = !isDarkTheme },
-                        onClearCache = { repository.clearIconCache() },
-                        onBack = { showSettings = false }
+                        onClearCache = {
+                            repository.clearIconCache()
+                            apps = repository.loadInstalledApps()
+                        },
+                        onBack = { openSettingsState.value = false }
                     )
                 } else {
                     HomeScreen(
@@ -65,7 +71,7 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                         onToggleTheme = { isDarkTheme = !isDarkTheme },
-                        onOpenSettings = { showSettings = true },
+                        onOpenSettings = { openSettingsState.value = true },
                         onLockScreen = {
                             if (!GestureAccessibilityService.performLockScreen()) {
                                 Toast.makeText(
@@ -78,6 +84,18 @@ class MainActivity : ComponentActivity() {
                         }
                     )
                 }
+            }
+
+            override fun onNewIntent(intent: android.content.Intent) {
+                super.onNewIntent(intent)
+                setIntent(intent)
+                if (intent.getBooleanExtra(EXTRA_OPEN_SETTINGS, false)) {
+                    openSettingsState.value = true
+                }
+            }
+
+            companion object {
+                const val EXTRA_OPEN_SETTINGS = "com.fluid.launcher.OPEN_SETTINGS"
             }
         }
     }

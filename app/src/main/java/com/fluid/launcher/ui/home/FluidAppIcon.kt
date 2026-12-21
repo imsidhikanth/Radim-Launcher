@@ -42,7 +42,8 @@ fun FluidAppIcon(
     iconSizeDp: Dp = 60.dp,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    iconCornerRadiusDp: Int = 16
 ) {
     val view = LocalView.current
     var icon by remember(app.packageName) { mutableStateOf<ImageBitmap?>(null) }
@@ -98,9 +99,13 @@ fun FluidAppIcon(
         Box(
             modifier = Modifier
                 .size(iconSizeDp)
-                .clip(CircleShape)
+                .clip(RoundedCornerShape(iconCornerRadiusDp.coerceAtLeast(0).dp))
                 .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
+                .border(
+                    1.dp,
+                    MaterialTheme.colorScheme.outline,
+                    RoundedCornerShape(iconCornerRadiusDp.coerceAtLeast(0).dp)
+                ),
             contentAlignment = Alignment.Center
         ) {
             icon?.let { bitmap ->

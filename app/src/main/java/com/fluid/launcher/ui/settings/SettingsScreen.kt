@@ -87,9 +87,30 @@ fun SettingsScreen(
                 SliderSetting(
                     title = "Icon Size",
                     value = settings.iconSizeDp.toFloat(),
-                    range = 44f..68f,
+                    range = 40f..76f,
                     valueLabel = "${settings.iconSizeDp}dp",
                     onValueChange = { scope.launch { preferences.updateIconSize(it.toInt()) } }
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 1.dp)
+                ChoiceSetting(
+                    title = "Icon Corner Radius",
+                    options = listOf(0 to "Sharp", 16 to "Squircle", 999 to "Circle"),
+                    selected = settings.iconCornerRadiusDp,
+                    onSelect = { scope.launch { preferences.setIconCornerRadius(it) } }
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 1.dp)
+                ChoiceSetting(
+                    title = "Grid Columns",
+                    options = listOf(4 to "4", 5 to "5"),
+                    selected = settings.gridColumns,
+                    onSelect = { scope.launch { preferences.setGridColumns(it) } }
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 1.dp)
+                ChoiceSetting(
+                    title = "Grid Rows",
+                    options = listOf(5 to "5", 6 to "6"),
+                    selected = settings.gridRows,
+                    onSelect = { scope.launch { preferences.setGridRows(it) } }
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 1.dp)
                 ToggleSetting(
@@ -203,6 +224,30 @@ private fun SliderSetting(
                 activeTrackColor = NothingColors.Red
             )
         )
+    }
+}
+
+@Composable
+private fun ChoiceSetting(
+    title: String,
+    options: List<Pair<Int, String>>,
+    selected: Int,
+    onSelect: (Int) -> Unit
+) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Text(title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            options.forEach { (value, label) ->
+                FilterChip(
+                    selected = selected == value,
+                    onClick = { onSelect(value) },
+                    label = { Text(label) }
+                )
+            }
+        }
     }
 }
 

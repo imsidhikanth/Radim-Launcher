@@ -6,7 +6,6 @@ import android.content.IntentFilter
 import android.os.BatteryManager
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,6 +32,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.fluid.launcher.data.NothingWidgetAction
+import com.fluid.launcher.data.WidgetActionResolver
+import com.fluid.launcher.ui.home.InteractiveWidgetTile
 import com.fluid.launcher.ui.theme.NothingColors
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -65,6 +67,7 @@ fun NothingWidgetWall(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val actionResolver = remember(context) { WidgetActionResolver(context) }
     var batteryPct by remember { mutableIntStateOf(readWallBatteryLevel(context)) }
 
     LaunchedEffect(context) {
@@ -88,8 +91,9 @@ fun NothingWidgetWall(
                     Modifier.weight(1.35f).height(152.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    ScreenRecorderTile(
-                        onClick = onExpandNotifications,
+                    InteractiveWidgetTile(
+                        action = NothingWidgetAction.RECORDER,
+                        resolver = actionResolver,
                         modifier = Modifier.fillMaxWidth().weight(1f)
                     )
                     DualWorldClockCard(Modifier.fillMaxWidth().weight(1f))
@@ -120,7 +124,11 @@ fun NothingWidgetWall(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (NothingWidgetId.WEATHER_RED_DIAL in selectedIds) {
-                    DemoWeatherDial(Modifier.weight(1f).aspectRatio(1f))
+                    InteractiveWidgetTile(
+                        action = NothingWidgetAction.WEATHER,
+                        resolver = actionResolver,
+                        modifier = Modifier.weight(1f).aspectRatio(1f)
+                    )
                 }
                 if (NothingWidgetId.ANALOG_RED_DIAL in selectedIds) {
                     NothingAnalogDialCard(Modifier.weight(1f).aspectRatio(1f))
@@ -139,7 +147,11 @@ fun NothingWidgetWall(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (NothingWidgetId.PEDOMETER_DOTS in selectedIds) {
-                    StepDemoCard(Modifier.weight(1.15f).height(112.dp))
+                    InteractiveWidgetTile(
+                        action = NothingWidgetAction.STEPS,
+                        resolver = actionResolver,
+                        modifier = Modifier.weight(1.15f).height(112.dp)
+                    )
                 }
                 if (NothingWidgetId.BATTERY_SPLIT_PILL in selectedIds) {
                     BatterySplitCard(batteryPct, Modifier.weight(1f).height(112.dp))

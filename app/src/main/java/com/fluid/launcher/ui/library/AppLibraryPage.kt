@@ -29,7 +29,8 @@ fun AppLibraryPage(
     apps: List<AppInfo>,
     repository: AppRepository,
     monochrome: Boolean,
-    showLabels: Boolean
+    showLabels: Boolean,
+    iconCornerRadiusDp: Int
 ) {
     var query by remember { mutableStateOf("") }
     var expandedCategory by remember { mutableStateOf<String?>(null) }
@@ -96,7 +97,8 @@ fun AppLibraryPage(
                         showLabels,
                         monochrome,
                         50.dp,
-                        { repository.launchApp(app) }
+                        { repository.launchApp(app) },
+                        iconCornerRadiusDp = iconCornerRadiusDp
                     )
                 }
             }
@@ -142,7 +144,8 @@ fun AppLibraryPage(
                                                         false,
                                                         monochrome,
                                                         44.dp,
-                                                        { repository.launchApp(app) }
+                                                        { repository.launchApp(app) },
+                                                        iconCornerRadiusDp = iconCornerRadiusDp
                                                     )
                                                 }
                                             }

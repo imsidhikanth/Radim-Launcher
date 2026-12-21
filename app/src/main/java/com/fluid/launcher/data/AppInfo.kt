@@ -7,5 +7,10 @@ data class AppInfo(
     val packageName: String,
     val activityName: String,
     val sortKey: String,
-    val icon: Drawable
-)
+    val icon: Drawable,
+    val isVirtualSettings: Boolean = false
+) {
+    companion object {
+        const val RADIM_SETTINGS_PKG = "com.radim.launcher.internal.settings"
+    }
+}

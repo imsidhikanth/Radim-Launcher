@@ -66,7 +66,16 @@ fun HomeScreen(
         animationSpec = MotionTokens.editModeSpring(),
         label = "editModeScale"
     )
-    val dockApps = remember(apps) { apps.take(4) }
+    val dockApps = remember(apps) { apps.filterNot { it.isVirtualSettings }.take(4) }
+    val gridApps = remember(apps, dockApps) {
+        apps.filter { it.isVirtualSettings } +
+            apps.filterNot { it.isVirtualSettings }.drop(dockApps.size)
+    }
+    LaunchedEffect(gridApps.size, settings.gridColumns, settings.gridRows) {
+        val capacity = settings.gridColumns * settings.gridRows
+        val requiredPages = ((gridApps.size + capacity - 1) / capacity).coerceAtLeast(1)
+        pageCount = maxOf(pageCount, requiredPages)
+    }
 
     Box(
         modifier = Modifier
@@ -104,12 +113,13 @@ fun HomeScreen(
                         apps = apps,
                         repository = repository,
                         monochrome = settings.monochromeIcons,
-                        showLabels = settings.showDrawerLabels
+                        showLabels = settings.showDrawerLabels,
+                        iconCornerRadiusDp = settings.iconCornerRadiusDp
                     )
                 } else {
                     HomePageContent(
                         pageIndex = page,
-                        apps = apps,
+                        apps = gridApps,
                         settings = settings,
                         repository = repository,
                         isEditMode = isEditMode,
@@ -161,10 +171,11 @@ fun HomeScreen(
                             repository = repository,
                             showLabel = false,
                             monochrome = settings.monochromeIcons,
-                            iconSizeDp = 56.dp,
+                            iconSizeDp = settings.iconSizeDp.dp,
                             onClick = { repository.launchApp(app) },
                             onLongClick = { contextMenuApp = app },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
+                            iconCornerRadiusDp = settings.iconCornerRadiusDp
                         )
                     }
                 }
@@ -226,21 +237,28 @@ fun HomeScreen(
                     )
                     Spacer(Modifier.height(12.dp))
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 1.dp)
-                    ContextSheetItem("App Info") {
-                        contextMenuApp = null
-                        context.startActivity(
-                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                                data = Uri.parse("package:${app.packageName}")
-                            }
-                        )
-                    }
-                    ContextSheetItem("Uninstall", isDestructive = true) {
-                        contextMenuApp = null
-                        context.startActivity(
-                            Intent(Intent.ACTION_DELETE).apply {
-                                data = Uri.parse("package:${app.packageName}")
-                            }
-                        )
+                    if (app.isVirtualSettings) {
+                        ContextSheetItem("Open Settings") {
+                            contextMenuApp = null
+                            onOpenSettings()
+                        }
+                    } else {
+                        ContextSheetItem("App Info") {
+                            contextMenuApp = null
+                            context.startActivity(
+                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                    data = Uri.parse("package:${app.packageName}")
+                                }
+                            )
+                        }
+                        ContextSheetItem("Uninstall", isDestructive = true) {
+                            contextMenuApp = null
+                            context.startActivity(
+                                Intent(Intent.ACTION_DELETE).apply {
+                                    data = Uri.parse("package:${app.packageName}")
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -259,8 +277,10 @@ private fun HomePageContent(
     onAppLongPress: (AppInfo) -> Unit,
     onDeletePage: () -> Unit
 ) {
-    val pageApps = remember(apps, pageIndex) { apps.drop(4 + pageIndex * 8).take(8) }
-    val scrollState = rememberScrollState()
+    val pageCapacity = settings.gridColumns * settings.gridRows
+    val pageApps = remember(apps, pageIndex, pageCapacity) {
+        apps.drop(pageIndex * pageCapacity).take(pageCapacity)
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -271,9 +291,8 @@ private fun HomePageContent(
                     .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(28.dp))
                 else Modifier
             )
-            .verticalScroll(scrollState)
             .padding(horizontal = 24.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (isEditMode && pageIndex > 0) {
@@ -289,10 +308,17 @@ private fun HomePageContent(
                 }
             }
             if (pageIndex == 0) {
-                NothingWidgetWall(
-                    onExpandNotifications = onExpandNotifications,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(180.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    NothingWidgetWall(
+                        onExpandNotifications = onExpandNotifications,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             } else {
                 Text(
                     text = "PAGE 0${pageIndex + 1}",
@@ -302,27 +328,38 @@ private fun HomePageContent(
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            pageApps.chunked(4).forEach { row ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    for (column in 0 until 4) {
-                        val app = row.getOrNull(column)
-                        if (app != null) {
-                            FluidAppIcon(
-                                app = app,
-                                repository = repository,
-                                showLabel = settings.showHomeLabels,
-                                monochrome = settings.monochromeIcons,
-                                iconSizeDp = settings.iconSizeDp.dp,
-                                onClick = { if (!isEditMode) repository.launchApp(app) },
-                                onLongClick = { onAppLongPress(app) },
-                                modifier = Modifier.weight(1f)
-                            )
-                        } else {
-                            Spacer(Modifier.weight(1f))
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val rowHeight = maxHeight / settings.gridRows
+            val labelSpace = if (settings.showHomeLabels) 28.dp else 8.dp
+            val iconSize = settings.iconSizeDp.dp.coerceAtMost((rowHeight - labelSpace).coerceAtLeast(24.dp))
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.SpaceEvenly
+            ) {
+                repeat(settings.gridRows) { rowIndex ->
+                    val rowApps = pageApps.drop(rowIndex * settings.gridColumns).take(settings.gridColumns)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(rowHeight),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        for (column in 0 until settings.gridColumns) {
+                            val app = rowApps.getOrNull(column)
+                            if (app != null) {
+                                FluidAppIcon(
+                                    app = app,
+                                    repository = repository,
+                                    showLabel = settings.showHomeLabels,
+                                    monochrome = settings.monochromeIcons,
+                                    iconSizeDp = iconSize,
+                                    onClick = { if (!isEditMode) repository.launchApp(app) },
+                                    onLongClick = { onAppLongPress(app) },
+                                    modifier = Modifier.weight(1f),
+                                    iconCornerRadiusDp = settings.iconCornerRadiusDp
+                                )
+                            } else {
+                                Spacer(Modifier.weight(1f))
+                            }
                         }
                     }
                 }
