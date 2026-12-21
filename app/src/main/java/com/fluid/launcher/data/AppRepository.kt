@@ -3,13 +3,17 @@ package com.fluid.launcher.data
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.drawable.Drawable
 import android.os.Build
 import android.util.Log
-import android.graphics.drawable.Drawable
+import androidx.core.graphics.drawable.toBitmap
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import java.util.Locale
 
 class AppRepository(private val context: Context) {
     private val iconCache = mutableMapOf<String, Drawable>()
+    private val bitmapIconCache = mutableMapOf<Pair<String, Int>, ImageBitmap>()
 
     fun loadInstalledApps(): List<AppInfo> {
         val packageManager = context.packageManager
@@ -48,6 +52,23 @@ class AppRepository(private val context: Context) {
         }
     }
 
+    fun getAppIcon(packageName: String, sizePx: Int): ImageBitmap? {
+        require(sizePx > 0) { "Icon size must be positive" }
+        val key = packageName to sizePx
+        bitmapIconCache[key]?.let { return it }
+
+        return try {
+            val bitmap = context.packageManager.getApplicationIcon(packageName)
+                .toBitmap(width = sizePx, height = sizePx)
+                .asImageBitmap()
+            bitmapIconCache[key] = bitmap
+            bitmap
+        } catch (exception: PackageManager.NameNotFoundException) {
+            Log.w(TAG, "Cannot load icon for missing package $packageName", exception)
+            null
+        }
+    }
+
     fun launchApp(app: AppInfo) {
         val launchIntent = context.packageManager.getLaunchIntentForPackage(app.packageName)
         if (launchIntent == null) {
@@ -60,6 +81,7 @@ class AppRepository(private val context: Context) {
 
     fun clearIconCache() {
         iconCache.clear()
+        bitmapIconCache.clear()
     }
 
     private companion object {

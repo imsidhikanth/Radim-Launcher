@@ -36,8 +36,6 @@ fun AppLibraryPage(apps: List<AppInfo>, repository: AppRepository, monochrome: B
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .statusBarsPadding()
-            .navigationBarsPadding()
             .padding(horizontal = 20.dp, vertical = 14.dp)
     ) {
         Row(
@@ -87,7 +85,7 @@ fun AppLibraryPage(apps: List<AppInfo>, repository: AppRepository, monochrome: B
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(categoryApps, key = { it.packageName }) { app ->
-                    FluidAppIcon(app, repository, true, monochrome, 50, { repository.launchApp(app) })
+                    FluidAppIcon(app, repository, true, monochrome, 50.dp, { repository.launchApp(app) })
                 }
             }
         } else {
@@ -108,21 +106,35 @@ fun AppLibraryPage(apps: List<AppInfo>, repository: AppRepository, monochrome: B
                                 .clickable { expandedCategory = name }
                                 .padding(12.dp)
                         ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
-                                    itemsInCat.getOrNull(0)?.let {
-                                        FluidAppIcon(it, repository, false, monochrome, 48, { repository.launchApp(it) }, Modifier.weight(1f))
-                                    }
-                                    itemsInCat.getOrNull(1)?.let {
-                                        FluidAppIcon(it, repository, false, monochrome, 48, { repository.launchApp(it) }, Modifier.weight(1f))
-                                    }
-                                }
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
-                                    itemsInCat.getOrNull(2)?.let {
-                                        FluidAppIcon(it, repository, false, monochrome, 48, { repository.launchApp(it) }, Modifier.weight(1f))
-                                    }
-                                    itemsInCat.getOrNull(3)?.let {
-                                        FluidAppIcon(it, repository, false, monochrome, 48, { repository.launchApp(it) }, Modifier.weight(1f))
+                            Column(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                for (rowIndex in 0..1) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        for (columnIndex in 0..1) {
+                                            val index = rowIndex * 2 + columnIndex
+                                            val app = itemsInCat.getOrNull(index)
+                                            Box(
+                                                modifier = Modifier.weight(1f).fillMaxHeight(),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                if (app != null) {
+                                                    FluidAppIcon(
+                                                        app,
+                                                        repository,
+                                                        false,
+                                                        monochrome,
+                                                        44.dp,
+                                                        { repository.launchApp(app) }
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }

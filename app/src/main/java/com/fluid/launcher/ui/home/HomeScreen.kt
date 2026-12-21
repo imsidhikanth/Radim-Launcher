@@ -1,5 +1,8 @@
 package com.fluid.launcher.ui.home
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -22,10 +25,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.fluid.launcher.data.AppInfo
 import com.fluid.launcher.data.AppRepository
 import com.fluid.launcher.data.LauncherSettings
@@ -37,6 +43,7 @@ import com.fluid.launcher.ui.widgets.NothingBatteryWidget
 import com.fluid.launcher.ui.widgets.NothingClockWidget
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     apps: List<AppInfo>,
@@ -47,15 +54,18 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     onLockScreen: () -> Unit
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var pageCount by remember { mutableIntStateOf(2) }
     var isEditMode by remember { mutableStateOf(false) }
+    var contextMenuApp by remember { mutableStateOf<AppInfo?>(null) }
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { pageCount + 1 })
     val scale by animateFloatAsState(
-        targetValue = if (isEditMode) 0.84f else 1f,
+        targetValue = if (isEditMode) 0.86f else 1f,
         animationSpec = MotionTokens.editModeSpring(),
         label = "editModeScale"
     )
+    val dockApps = remember(apps) { apps.take(4) }
 
     Box(
         modifier = Modifier
@@ -72,55 +82,91 @@ fun HomeScreen(
                 )
             }
     ) {
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier.fillMaxSize().graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-        ) { page ->
-            if (page == pageCount) {
-                AppLibraryPage(apps, repository, settings.monochromeIcons)
-            } else {
-                HomePageContent(
-                    pageIndex = page,
-                    apps = apps,
-                    settings = settings,
-                    repository = repository,
-                    isEditMode = isEditMode,
-                    onDeletePage = {
-                        if (pageCount > 1) {
-                            pageCount--
-                            scope.launch { pagerState.animateScrollToPage((page - 1).coerceAtLeast(0)) }
-                        }
-                    }
-                )
-            }
-        }
-
-        Row(
+        Column(
             modifier = Modifier
-                .align(Alignment.BottomCenter)
+                .fillMaxSize()
+                .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(bottom = if (isEditMode) 110.dp else 94.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
         ) {
-            repeat(pageCount + 1) { index ->
-                val isCurrent = pagerState.currentPage == index
-                val isLibrary = index == pageCount
-                Box(
-                    Modifier
-                        .size(if (isCurrent) 8.dp else 5.dp)
-                        .clip(CircleShape)
-                        .background(
-                            when {
-                                isCurrent -> NothingColors.Red
-                                isLibrary -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                                else -> MaterialTheme.colorScheme.outline
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }
+            ) { page ->
+                if (page == pageCount) {
+                    AppLibraryPage(
+                        apps = apps,
+                        repository = repository,
+                        monochrome = settings.monochromeIcons
+                    )
+                } else {
+                    HomePageContent(
+                        pageIndex = page,
+                        apps = apps,
+                        settings = settings,
+                        repository = repository,
+                        isEditMode = isEditMode,
+                        onAppLongPress = { contextMenuApp = it },
+                        onDeletePage = {
+                            if (pageCount > 1) {
+                                pageCount--
+                                scope.launch {
+                                    pagerState.animateScrollToPage((page - 1).coerceAtLeast(0))
+                                }
                             }
+                        }
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                repeat(pageCount + 1) { index ->
+                    val isCurrent = pagerState.currentPage == index
+                    Box(
+                        Modifier
+                            .size(if (isCurrent) 7.dp else 5.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (isCurrent) MaterialTheme.colorScheme.onBackground
+                                else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.28f)
+                            )
+                    )
+                }
+            }
+
+            if (!isEditMode && pagerState.currentPage < pageCount) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    dockApps.forEach { app ->
+                        FluidAppIcon(
+                            app = app,
+                            repository = repository,
+                            showLabel = false,
+                            monochrome = settings.monochromeIcons,
+                            iconSizeDp = 56.dp,
+                            onClick = { repository.launchApp(app) },
+                            onLongClick = { contextMenuApp = app },
+                            modifier = Modifier.weight(1f)
                         )
-                )
+                    }
+                }
+            } else if (isEditMode) {
+                Spacer(Modifier.height(76.dp))
             }
         }
 
@@ -128,33 +174,72 @@ fun HomeScreen(
             visible = isEditMode,
             enter = fadeIn() + slideInVertically { it },
             exit = fadeOut() + slideOutVertically { it },
-            modifier = Modifier.align(Alignment.BottomCenter)
+            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                    .padding(horizontal = 20.dp, vertical = 12.dp)
                     .clip(RoundedCornerShape(24.dp))
                     .background(MaterialTheme.colorScheme.surface)
                     .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(24.dp))
                     .padding(vertical = 12.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
-                EditActionItem(Icons.Outlined.Add, "Add Page") {
+                EditActionItem(Icons.Outlined.Add, "ADD PAGE") {
                     pageCount++
                     scope.launch { pagerState.animateScrollToPage(pageCount - 1) }
                 }
                 EditActionItem(
                     if (isDarkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                    if (isDarkTheme) "Light" else "Dark",
+                    if (isDarkTheme) "LIGHT" else "DARK",
                     onToggleTheme
                 )
-                EditActionItem(Icons.Outlined.Settings, "Settings") {
+                EditActionItem(Icons.Outlined.Settings, "SETTINGS") {
                     isEditMode = false
                     onOpenSettings()
                 }
-                EditActionItem(Icons.Outlined.Check, "Done") { isEditMode = false }
+                EditActionItem(Icons.Outlined.Check, "DONE") { isEditMode = false }
+            }
+        }
+
+        contextMenuApp?.let { app ->
+            ModalBottomSheet(
+                onDismissRequest = { contextMenuApp = null },
+                containerColor = if (isDarkTheme) Color(0xFF0D0D0D) else Color.White,
+                shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+                tonalElevation = 0.dp
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 8.dp)
+                        .navigationBarsPadding()
+                ) {
+                    Text(
+                        text = app.label.uppercase(),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 1.dp)
+                    ContextSheetItem("App Info") {
+                        contextMenuApp = null
+                        context.startActivity(
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                data = Uri.parse("package:${app.packageName}")
+                            }
+                        )
+                    }
+                    ContextSheetItem("Uninstall", isDestructive = true) {
+                        contextMenuApp = null
+                        context.startActivity(
+                            Intent(Intent.ACTION_DELETE).apply {
+                                data = Uri.parse("package:${app.packageName}")
+                            }
+                        )
+                    }
+                }
             }
         }
     }
@@ -167,60 +252,76 @@ private fun HomePageContent(
     settings: LauncherSettings,
     repository: AppRepository,
     isEditMode: Boolean,
+    onAppLongPress: (AppInfo) -> Unit,
     onDeletePage: () -> Unit
 ) {
-    val pageApps = remember(apps, pageIndex) { apps.drop(pageIndex * 8).take(8) }
+    val pageApps = remember(apps, pageIndex) { apps.drop(4 + pageIndex * 8).take(8) }
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .statusBarsPadding()
-            .navigationBarsPadding()
             .then(
-                if (isEditMode) Modifier.padding(8.dp).clip(RoundedCornerShape(28.dp))
-                    .border(1.5.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(28.dp))
+                if (isEditMode) Modifier
+                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(28.dp))
                 else Modifier
             )
-            .padding(horizontal = 20.dp, vertical = 20.dp),
+            .padding(horizontal = 24.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (isEditMode && pageIndex > 0) {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     Text(
-                        "DELETE PAGE",
+                        text = "REMOVE PAGE",
                         style = MaterialTheme.typography.labelSmall,
                         color = NothingColors.Red,
-                        modifier = Modifier.clickable(onClick = onDeletePage).padding(6.dp)
+                        modifier = Modifier
+                            .clickable(onClick = onDeletePage)
+                            .padding(vertical = 4.dp, horizontal = 8.dp)
                     )
                 }
             }
             if (pageIndex == 0) {
                 NothingClockWidget(Modifier.fillMaxWidth())
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    NothingAnalogClockWidget()
-                    NothingBatteryWidget()
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    NothingAnalogClockWidget(Modifier.weight(1f).aspectRatio(1f))
+                    NothingBatteryWidget(Modifier.weight(1f).aspectRatio(1f))
                 }
             } else {
                 Text(
-                    "PAGE 0${pageIndex + 1}",
+                    text = "PAGE 0${pageIndex + 1}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             pageApps.chunked(4).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    row.forEach { app ->
-                        FluidAppIcon(
-                            app = app,
-                            repository = repository,
-                            showLabel = settings.showHomeLabels,
-                            monochrome = settings.monochromeIcons,
-                            iconSizeDp = settings.iconSizeDp,
-                            onClick = { if (!isEditMode) repository.launchApp(app) }
-                        )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    for (column in 0 until 4) {
+                        val app = row.getOrNull(column)
+                        if (app != null) {
+                            FluidAppIcon(
+                                app = app,
+                                repository = repository,
+                                showLabel = settings.showHomeLabels,
+                                monochrome = settings.monochromeIcons,
+                                iconSizeDp = settings.iconSizeDp.dp,
+                                onClick = { if (!isEditMode) repository.launchApp(app) },
+                                onLongClick = { onAppLongPress(app) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        } else {
+                            Spacer(Modifier.weight(1f))
+                        }
                     }
                 }
             }
@@ -232,10 +333,29 @@ private fun HomePageContent(
 private fun EditActionItem(icon: ImageVector, label: String, onClick: () -> Unit) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 8.dp)
+        modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 4.dp)
     ) {
-        Icon(icon, contentDescription = label, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
+        Icon(icon, contentDescription = label, tint = MaterialTheme.colorScheme.onBackground, modifier = Modifier.size(20.dp))
         Spacer(Modifier.height(4.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun ContextSheetItem(title: String, isDestructive: Boolean = false, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (isDestructive) NothingColors.Red else MaterialTheme.colorScheme.onBackground
+        )
     }
 }

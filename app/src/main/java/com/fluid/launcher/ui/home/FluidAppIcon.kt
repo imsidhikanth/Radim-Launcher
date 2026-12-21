@@ -1,66 +1,130 @@
 package com.fluid.launcher.ui.home
 
+import android.view.HapticFeedbackConstants
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.drawable.toBitmap
+import androidx.compose.ui.unit.sp
 import com.fluid.launcher.data.AppInfo
 import com.fluid.launcher.data.AppRepository
+import com.fluid.launcher.ui.theme.MotionTokens
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun FluidAppIcon(
     app: AppInfo,
     repository: AppRepository,
     showLabel: Boolean,
     monochrome: Boolean,
-    iconSizeDp: Int,
+    iconSizeDp: Dp = 60.dp,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-    val bitmap = remember(app.packageName, app.icon) {
-        app.icon.toBitmap(
-            width = (iconSizeDp * context.resources.displayMetrics.density).toInt().coerceAtLeast(1),
-            height = (iconSizeDp * context.resources.displayMetrics.density).toInt().coerceAtLeast(1)
-        ).asImageBitmap()
+    val view = LocalView.current
+    var icon by remember(app.packageName) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(app.packageName) {
+        icon = repository.getAppIcon(app.packageName, 144)
     }
+
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.92f else 1f,
+        animationSpec = MotionTokens.iconBounce(),
+        label = "iconBounce"
+    )
+    val colorFilter = remember(monochrome) {
+        if (monochrome) {
+            ColorFilter.colorMatrix(
+                ColorMatrix(
+                    floatArrayOf(
+                        0.359f, 0.704f, 0.137f, 0f, -18f,
+                        0.359f, 0.704f, 0.137f, 0f, -18f,
+                        0.359f, 0.704f, 0.137f, 0f, -18f,
+                        0f, 0f, 0f, 1f, 0f
+                    )
+                )
+            )
+        } else {
+            null
+        }
+    }
+
     Column(
-        modifier = modifier.clickable(onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Image(
-            bitmap = bitmap,
-            contentDescription = app.label,
-            modifier = Modifier.size(iconSizeDp.dp),
-            colorFilter = if (monochrome) {
-                ColorFilter.tint(MaterialTheme.colorScheme.onSurface, BlendMode.SrcIn)
-            } else {
-                null
+        modifier = modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
             }
-        )
+            .clip(RoundedCornerShape(16.dp))
+            .combinedClickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+                onLongClick = {
+                    view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    onLongClick?.invoke()
+                }
+            )
+            .padding(vertical = 4.dp, horizontal = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Top
+    ) {
+        Box(
+            modifier = Modifier
+                .size(iconSizeDp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(MaterialTheme.colorScheme.surface)
+                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            icon?.let { bitmap ->
+                Image(
+                    bitmap = bitmap,
+                    contentDescription = app.label,
+                    colorFilter = colorFilter,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(if (monochrome) 10.dp else 6.dp)
+                )
+            }
+        }
+
         if (showLabel) {
+            Spacer(Modifier.height(6.dp))
             Text(
                 text = app.label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.sp, lineHeight = 13.sp),
+                color = MaterialTheme.colorScheme.onBackground,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth()
             )
         }
     }
