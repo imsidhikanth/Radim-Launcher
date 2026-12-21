@@ -1,5 +1,6 @@
 package com.fluid.launcher
 
+import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
@@ -34,7 +35,6 @@ class MainActivity : ComponentActivity() {
             RadimLauncherTheme(darkTheme = isDarkTheme) {
                 val settings by preferences.settingsFlow
                     .collectAsStateWithLifecycle(initialValue = LauncherSettings())
-
                 var apps by remember { mutableStateOf<List<AppInfo>>(emptyList()) }
                 val showSettings by openSettingsState
 
@@ -67,7 +67,7 @@ class MainActivity : ComponentActivity() {
                                     "Enable Radim's Accessibility service to open quick settings",
                                     Toast.LENGTH_SHORT
                                 ).show()
-                                startActivity(android.content.Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                             }
                         },
                         onToggleTheme = { isDarkTheme = !isDarkTheme },
@@ -79,24 +79,24 @@ class MainActivity : ComponentActivity() {
                                     "Enable Radim screen lock in Accessibility settings first",
                                     Toast.LENGTH_LONG
                                 ).show()
-                                startActivity(android.content.Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                             }
                         }
                     )
                 }
             }
-
-            override fun onNewIntent(intent: android.content.Intent) {
-                super.onNewIntent(intent)
-                setIntent(intent)
-                if (intent.getBooleanExtra(EXTRA_OPEN_SETTINGS, false)) {
-                    openSettingsState.value = true
-                }
-            }
-
-            companion object {
-                const val EXTRA_OPEN_SETTINGS = "com.fluid.launcher.OPEN_SETTINGS"
-            }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_OPEN_SETTINGS, false)) {
+            openSettingsState.value = true
+        }
+    }
+
+    companion object {
+        const val EXTRA_OPEN_SETTINGS = "com.fluid.launcher.OPEN_SETTINGS"
     }
 }
