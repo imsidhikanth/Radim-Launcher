@@ -25,7 +25,12 @@ import com.fluid.launcher.data.AppRepository
 import com.fluid.launcher.ui.home.FluidAppIcon
 
 @Composable
-fun AppLibraryPage(apps: List<AppInfo>, repository: AppRepository, monochrome: Boolean) {
+fun AppLibraryPage(
+    apps: List<AppInfo>,
+    repository: AppRepository,
+    monochrome: Boolean,
+    showLabels: Boolean
+) {
     var query by remember { mutableStateOf("") }
     var expandedCategory by remember { mutableStateOf<String?>(null) }
 
@@ -85,7 +90,14 @@ fun AppLibraryPage(apps: List<AppInfo>, repository: AppRepository, monochrome: B
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(categoryApps, key = { it.packageName }) { app ->
-                    FluidAppIcon(app, repository, true, monochrome, 50.dp, { repository.launchApp(app) })
+                    FluidAppIcon(
+                        app,
+                        repository,
+                        showLabels,
+                        monochrome,
+                        50.dp,
+                        { repository.launchApp(app) }
+                    )
                 }
             }
         } else {

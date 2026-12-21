@@ -33,6 +33,7 @@ class AppRepository(private val context: Context) {
                 AppInfo(
                     label = label,
                     packageName = activity.packageName,
+                    activityName = activity.name,
                     sortKey = "$label ${activity.packageName}".lowercase(Locale.getDefault()),
                     icon = iconCache.getOrPut(activity.packageName) {
                         resolveInfo.loadIcon(packageManager)
@@ -70,12 +71,11 @@ class AppRepository(private val context: Context) {
     }
 
     fun launchApp(app: AppInfo) {
-        val launchIntent = context.packageManager.getLaunchIntentForPackage(app.packageName)
-        if (launchIntent == null) {
-            Log.w(TAG, "No launch intent found for ${app.packageName}")
-            return
+        val launchIntent = Intent(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_LAUNCHER)
+            setClassName(app.packageName, app.activityName)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
         }
-        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(launchIntent)
     }
 

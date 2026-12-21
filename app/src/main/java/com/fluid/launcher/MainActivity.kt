@@ -43,6 +43,8 @@ class MainActivity : ComponentActivity() {
                     SettingsScreen(
                         settings = settings,
                         preferences = preferences,
+                        isDarkTheme = isDarkTheme,
+                        onToggleTheme = { isDarkTheme = !isDarkTheme },
                         onClearCache = { repository.clearIconCache() },
                         onBack = { showSettings = false }
                     )
@@ -52,6 +54,16 @@ class MainActivity : ComponentActivity() {
                         settings = settings,
                         repository = repository,
                         isDarkTheme = isDarkTheme,
+                        onExpandNotifications = {
+                            if (!GestureAccessibilityService.performExpandNotifications()) {
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    "Enable Radim's Accessibility service to open quick settings",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                startActivity(android.content.Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                            }
+                        },
                         onToggleTheme = { isDarkTheme = !isDarkTheme },
                         onOpenSettings = { showSettings = true },
                         onLockScreen = {

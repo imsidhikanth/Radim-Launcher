@@ -24,5 +24,8 @@ class GestureAccessibilityService : AccessibilityService() {
 
         fun performLockScreen(): Boolean =
             service?.performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) == true
+
+        fun performExpandNotifications(): Boolean =
+            service?.performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS) == true
     }
 }

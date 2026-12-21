@@ -10,6 +10,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -97,9 +98,9 @@ fun FluidAppIcon(
         Box(
             modifier = Modifier
                 .size(iconSizeDp)
-                .clip(RoundedCornerShape(16.dp))
+                .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp)),
+                .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             icon?.let { bitmap ->
@@ -109,7 +110,7 @@ fun FluidAppIcon(
                     colorFilter = colorFilter,
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(if (monochrome) 10.dp else 6.dp)
+                        .padding(if (monochrome) 12.dp else 8.dp)
                 )
             }
         }

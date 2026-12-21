@@ -16,8 +16,10 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -38,9 +40,7 @@ import com.fluid.launcher.data.LauncherSettings
 import com.fluid.launcher.ui.library.AppLibraryPage
 import com.fluid.launcher.ui.theme.MotionTokens
 import com.fluid.launcher.ui.theme.NothingColors
-import com.fluid.launcher.ui.widgets.NothingAnalogClockWidget
-import com.fluid.launcher.ui.widgets.NothingBatteryWidget
-import com.fluid.launcher.ui.widgets.NothingClockWidget
+import com.fluid.launcher.ui.widgets.NothingWidgetWall
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -50,6 +50,7 @@ fun HomeScreen(
     settings: LauncherSettings,
     repository: AppRepository,
     isDarkTheme: Boolean,
+    onExpandNotifications: () -> Unit,
     onToggleTheme: () -> Unit,
     onOpenSettings: () -> Unit,
     onLockScreen: () -> Unit
@@ -102,7 +103,8 @@ fun HomeScreen(
                     AppLibraryPage(
                         apps = apps,
                         repository = repository,
-                        monochrome = settings.monochromeIcons
+                        monochrome = settings.monochromeIcons,
+                        showLabels = settings.showDrawerLabels
                     )
                 } else {
                     HomePageContent(
@@ -111,6 +113,7 @@ fun HomeScreen(
                         settings = settings,
                         repository = repository,
                         isEditMode = isEditMode,
+                        onExpandNotifications = onExpandNotifications,
                         onAppLongPress = { contextMenuApp = it },
                         onDeletePage = {
                             if (pageCount > 1) {
@@ -252,10 +255,12 @@ private fun HomePageContent(
     settings: LauncherSettings,
     repository: AppRepository,
     isEditMode: Boolean,
+    onExpandNotifications: () -> Unit,
     onAppLongPress: (AppInfo) -> Unit,
     onDeletePage: () -> Unit
 ) {
     val pageApps = remember(apps, pageIndex) { apps.drop(4 + pageIndex * 8).take(8) }
+    val scrollState = rememberScrollState()
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -266,8 +271,9 @@ private fun HomePageContent(
                     .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(28.dp))
                 else Modifier
             )
+            .verticalScroll(scrollState)
             .padding(horizontal = 24.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.SpaceBetween
+        verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (isEditMode && pageIndex > 0) {
@@ -283,14 +289,10 @@ private fun HomePageContent(
                 }
             }
             if (pageIndex == 0) {
-                NothingClockWidget(Modifier.fillMaxWidth())
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    NothingAnalogClockWidget(Modifier.weight(1f).aspectRatio(1f))
-                    NothingBatteryWidget(Modifier.weight(1f).aspectRatio(1f))
-                }
+                NothingWidgetWall(
+                    onExpandNotifications = onExpandNotifications,
+                    modifier = Modifier.fillMaxWidth()
+                )
             } else {
                 Text(
                     text = "PAGE 0${pageIndex + 1}",
