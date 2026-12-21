@@ -82,7 +82,7 @@ fun SettingsScreen(
             }
 
             Spacer(Modifier.height(20.dp))
-            SectionHeader("HOME & GRID")
+            SectionHeader("HOME & APP LIBRARY")
             SettingsCard {
                 SliderSetting(
                     title = "Icon Size",
@@ -99,30 +99,10 @@ fun SettingsScreen(
                     onSelect = { scope.launch { preferences.setIconCornerRadius(it) } }
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 1.dp)
-                ChoiceSetting(
-                    title = "Grid Columns",
-                    options = listOf(4 to "4", 5 to "5"),
-                    selected = settings.gridColumns,
-                    onSelect = { scope.launch { preferences.setGridColumns(it) } }
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 1.dp)
-                ChoiceSetting(
-                    title = "Grid Rows",
-                    options = listOf(5 to "5", 6 to "6"),
-                    selected = settings.gridRows,
-                    onSelect = { scope.launch { preferences.setGridRows(it) } }
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 1.dp)
                 ToggleSetting(
                     title = "Show Home Screen Labels",
                     checked = settings.showHomeLabels,
                     onCheckedChange = { scope.launch { preferences.toggleHomeLabels(it) } }
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 1.dp)
-                ToggleSetting(
-                    title = "Show App Library Labels",
-                    checked = settings.showDrawerLabels,
-                    onCheckedChange = { scope.launch { preferences.toggleDrawerLabels(it) } }
                 )
             }
 

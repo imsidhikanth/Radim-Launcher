@@ -2,6 +2,7 @@ package com.fluid.launcher.data
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
 import android.os.Build
@@ -38,7 +39,8 @@ class AppRepository(private val context: Context) {
                     sortKey = "$label ${activity.packageName}".lowercase(Locale.getDefault()),
                     icon = iconCache.getOrPut(activity.packageName) {
                         resolveInfo.loadIcon(packageManager)
-                    }
+                    },
+                    category = appCategory(activity.applicationInfo.category, label, activity.packageName)
                 )
             }
             .distinctBy(AppInfo::packageName)
@@ -50,6 +52,7 @@ class AppRepository(private val context: Context) {
             sortKey = "radim settings",
             icon = context.getDrawable(com.fluid.launcher.R.drawable.ic_launcher)
                 ?: error("Radim launcher icon resource is unavailable"),
+            category = "Utilities",
             isVirtualSettings = true
         )
         return listOf(settingsShortcut) + installed
@@ -111,5 +114,36 @@ class AppRepository(private val context: Context) {
 
     private companion object {
         const val TAG = "AppRepository"
+    }
+}
+
+private fun appCategory(category: Int, label: String, packageName: String): String {
+    val searchable = "$label $packageName".lowercase(Locale.getDefault())
+    return when (category) {
+        ApplicationInfo.CATEGORY_GAME -> "Games"
+        ApplicationInfo.CATEGORY_AUDIO, ApplicationInfo.CATEGORY_VIDEO -> "Entertainment"
+        ApplicationInfo.CATEGORY_IMAGE -> "Photography"
+        ApplicationInfo.CATEGORY_SOCIAL -> "Social"
+        ApplicationInfo.CATEGORY_NEWS -> "News"
+        ApplicationInfo.CATEGORY_MAPS -> "Travel"
+        ApplicationInfo.CATEGORY_PRODUCTIVITY -> "Productivity"
+        ApplicationInfo.CATEGORY_ACCESSIBILITY -> "Utilities"
+        else -> when {
+            listOf("message", "sms", "chat", "mail", "email", "phone", "dialer").any(searchable::contains) ->
+                "Communication"
+            listOf("photo", "camera", "gallery", "image", "editor").any(searchable::contains) ->
+                "Photography"
+            listOf("map", "navigation", "travel", "transit", "uber", "lyft").any(searchable::contains) ->
+                "Travel"
+            listOf("shop", "store", "market", "amazon", "ebay").any(searchable::contains) ->
+                "Shopping"
+            listOf("music", "audio", "video", "stream", "podcast", "player").any(searchable::contains) ->
+                "Entertainment"
+            listOf("note", "calendar", "office", "document", "task", "drive").any(searchable::contains) ->
+                "Productivity"
+            listOf("setting", "calculator", "file", "clock", "weather", "tool").any(searchable::contains) ->
+                "Utilities"
+            else -> "Other"
+        }
     }
 }

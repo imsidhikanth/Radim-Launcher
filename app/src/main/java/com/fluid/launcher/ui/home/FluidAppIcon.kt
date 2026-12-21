@@ -20,8 +20,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,6 +65,13 @@ fun FluidAppIcon(
         else null
     }
     val cornerRadius = iconCornerRadiusDp.coerceAtLeast(0).dp
+    val isLightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    val iconWellColor = when {
+        monochrome -> Color(0xFF777777)
+        isLightTheme -> Color(0xFFE8E8E8)
+        else -> MaterialTheme.colorScheme.surface
+    }
+    val iconBorderColor = if (isLightTheme) Color(0xFFB8B8B8) else MaterialTheme.colorScheme.outline
 
     Column(
         modifier = modifier
@@ -89,10 +98,10 @@ fun FluidAppIcon(
             modifier = Modifier
                 .size(iconSizeDp)
                 .clip(RoundedCornerShape(cornerRadius))
-                .background(MaterialTheme.colorScheme.surface)
+                .background(iconWellColor)
                 .border(
                     1.dp,
-                    MaterialTheme.colorScheme.outline,
+                    iconBorderColor,
                     RoundedCornerShape(cornerRadius)
                 ),
             contentAlignment = Alignment.Center

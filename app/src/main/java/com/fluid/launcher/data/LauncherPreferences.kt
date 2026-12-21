@@ -12,24 +12,22 @@ private val Context.dataStore by preferencesDataStore(name = "launcher_settings"
 
 data class LauncherSettings(
     val showHomeLabels: Boolean = true,
-    val showDrawerLabels: Boolean = true,
     val monochromeIcons: Boolean = false,
     val iconSizeDp: Int = 56,
     val iconCornerRadiusDp: Int = 16,
-    val gridColumns: Int = 4,
-    val gridRows: Int = 5
+    val weatherWidgetId: Int = -1,
+    val musicWidgetId: Int = -1
 )
 
 class LauncherPreferences(private val context: Context) {
     val settingsFlow: Flow<LauncherSettings> = context.dataStore.data.map { preferences ->
         LauncherSettings(
             showHomeLabels = preferences[SHOW_LABELS] ?: true,
-            showDrawerLabels = preferences[SHOW_DRAWER_LABELS] ?: true,
             monochromeIcons = preferences[MONOCHROME_ICONS] ?: false,
             iconSizeDp = (preferences[ICON_SIZE] ?: 56).coerceIn(40, 76),
             iconCornerRadiusDp = normalizeCornerRadius(preferences[ICON_CORNER_RADIUS] ?: 16),
-            gridColumns = (preferences[GRID_COLUMNS] ?: 4).coerceIn(4, 5),
-            gridRows = (preferences[GRID_ROWS] ?: 5).coerceIn(5, 6)
+            weatherWidgetId = preferences[WEATHER_WIDGET_ID] ?: -1,
+            musicWidgetId = preferences[MUSIC_WIDGET_ID] ?: -1
         )
     }
 
@@ -45,10 +43,6 @@ class LauncherPreferences(private val context: Context) {
 
     suspend fun toggleMonochrome(enabled: Boolean) = setMonochromeIcons(enabled)
 
-    suspend fun toggleDrawerLabels(enabled: Boolean) {
-        context.dataStore.edit { it[SHOW_DRAWER_LABELS] = enabled }
-    }
-
     suspend fun setIconSize(sizeDp: Int) {
         context.dataStore.edit { it[ICON_SIZE] = sizeDp.coerceIn(40, 76) }
     }
@@ -59,12 +53,10 @@ class LauncherPreferences(private val context: Context) {
         context.dataStore.edit { it[ICON_CORNER_RADIUS] = normalizeCornerRadius(radiusDp) }
     }
 
-    suspend fun setGridColumns(columns: Int) {
-        context.dataStore.edit { it[GRID_COLUMNS] = columns.coerceIn(4, 5) }
-    }
-
-    suspend fun setGridRows(rows: Int) {
-        context.dataStore.edit { it[GRID_ROWS] = rows.coerceIn(5, 6) }
+    suspend fun setWidgetId(slot: WidgetSlot, widgetId: Int) {
+        context.dataStore.edit {
+            it[if (slot == WidgetSlot.WEATHER) WEATHER_WIDGET_ID else MUSIC_WIDGET_ID] = widgetId
+        }
     }
 
     private fun normalizeCornerRadius(radiusDp: Int): Int =
@@ -76,11 +68,10 @@ class LauncherPreferences(private val context: Context) {
 
     private companion object {
         val SHOW_LABELS = booleanPreferencesKey("show_home_labels")
-        val SHOW_DRAWER_LABELS = booleanPreferencesKey("show_drawer_labels")
         val MONOCHROME_ICONS = booleanPreferencesKey("monochrome_icons")
         val ICON_SIZE = intPreferencesKey("icon_size_dp")
         val ICON_CORNER_RADIUS = intPreferencesKey("icon_corner_radius_dp")
-        val GRID_COLUMNS = intPreferencesKey("grid_columns")
-        val GRID_ROWS = intPreferencesKey("grid_rows")
+        val WEATHER_WIDGET_ID = intPreferencesKey("weather_widget_id")
+        val MUSIC_WIDGET_ID = intPreferencesKey("music_widget_id")
     }
 }

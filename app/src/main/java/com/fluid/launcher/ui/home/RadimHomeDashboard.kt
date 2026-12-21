@@ -30,9 +30,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.gestures.detectTapGestures
-import com.fluid.launcher.data.NothingWidgetAction
-import com.fluid.launcher.data.WidgetActionResolver
+import com.fluid.launcher.data.WidgetSlot
 import com.fluid.launcher.ui.theme.NothingColors
+import com.fluid.launcher.widgets.RadimWidgetHost
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -44,12 +44,15 @@ import kotlin.math.sin
 
 @Composable
 fun RadimHomeDashboard(
-    resolver: WidgetActionResolver,
+    widgetHost: RadimWidgetHost,
+    weatherWidgetId: Int,
+    musicWidgetId: Int,
     isDarkTheme: Boolean,
     onExpandNotifications: () -> Unit,
     onToggleTheme: () -> Unit,
     onOpenSettings: () -> Unit,
-    onLockScreen: () -> Unit
+    onLockScreen: () -> Unit,
+    onAddWidget: (WidgetSlot) -> Unit
 ) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
@@ -114,9 +117,11 @@ fun RadimHomeDashboard(
             modifier = Modifier.fillMaxWidth().weight(1f),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            InteractiveWidgetTile(
-                action = NothingWidgetAction.RECORDER,
-                resolver = resolver,
+            HostedWidgetTile(
+                slot = WidgetSlot.MUSIC,
+                widgetId = musicWidgetId,
+                host = widgetHost,
+                onAddWidget = { onAddWidget(WidgetSlot.MUSIC) },
                 modifier = Modifier.weight(1f).fillMaxHeight()
             )
             AnalogClockTile(
@@ -129,9 +134,11 @@ fun RadimHomeDashboard(
             modifier = Modifier.fillMaxWidth().weight(1f),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            InteractiveWidgetTile(
-                action = NothingWidgetAction.WEATHER,
-                resolver = resolver,
+            HostedWidgetTile(
+                slot = WidgetSlot.WEATHER,
+                widgetId = weatherWidgetId,
+                host = widgetHost,
+                onAddWidget = { onAddWidget(WidgetSlot.WEATHER) },
                 modifier = Modifier.weight(1f).fillMaxHeight()
             )
             BatteryStatusTile(
@@ -140,7 +147,7 @@ fun RadimHomeDashboard(
         }
 
         Text(
-            "DOUBLE TAP CLOCK TO LOCK  ·  SWIPE LEFT FOR APPS",
+            "DOUBLE TAP CLOCK TO LOCK  ·  SWIPE LEFT FOR APP LIBRARY",
             style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
             modifier = Modifier.align(Alignment.CenterHorizontally)

@@ -28,9 +28,9 @@ jobs:
       - name: Build RadimOS APK
         run: gradle --no-daemon :app:assembleDebug
       - name: Name APK for release
-        run: cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/RadimOS-2.1.0.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/RadimOS-2.2.0.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: RadimOS-2.1.0
-          path: app/build/outputs/apk/debug/RadimOS-2.1.0.apk
+          name: RadimOS-2.2.0
+          path: app/build/outputs/apk/debug/RadimOS-2.2.0.apk
           if-no-files-found: error

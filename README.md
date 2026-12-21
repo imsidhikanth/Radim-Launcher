@@ -11,8 +11,10 @@ gradle --no-daemon :app:assembleDebug
 ```
 
 The GitHub Actions **Build APK** workflow builds the installable APK and publishes
-the workflow artifact as `RadimOS-2.1.0`, containing `RadimOS-2.1.0.apk`.
+the workflow artifact as `RadimOS-2.2.0`, containing `RadimOS-2.2.0.apk`.
 
 Install the APK, then choose **RadimOS** as the device's default Home app. The
 optional double-tap screen-lock gesture requires enabling the Radim screen-lock
-service under Android Accessibility settings.
+service under Android Accessibility settings. Swipe to the App Library for
+searchable, category-grouped apps. Tap the Weather or Music tile to choose an
+installed app widget; its live content is then shown on the home screen.

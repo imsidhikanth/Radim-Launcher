@@ -8,6 +8,7 @@ data class AppInfo(
     val activityName: String,
     val sortKey: String,
     val icon: Drawable,
+    val category: String = "Other",
     val isVirtualSettings: Boolean = false
 ) {
     companion object {
