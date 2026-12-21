@@ -59,21 +59,10 @@ fun FluidAppIcon(
         label = "iconBounce"
     )
     val colorFilter = remember(monochrome) {
-        if (monochrome) {
-            ColorFilter.colorMatrix(
-                ColorMatrix(
-                    floatArrayOf(
-                        0.359f, 0.704f, 0.137f, 0f, -18f,
-                        0.359f, 0.704f, 0.137f, 0f, -18f,
-                        0.359f, 0.704f, 0.137f, 0f, -18f,
-                        0f, 0f, 0f, 1f, 0f
-                    )
-                )
-            )
-        } else {
-            null
-        }
+        if (monochrome) ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
+        else null
     }
+    val cornerRadius = iconCornerRadiusDp.coerceAtLeast(0).dp
 
     Column(
         modifier = modifier
@@ -82,7 +71,7 @@ fun FluidAppIcon(
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(cornerRadius))
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -99,12 +88,12 @@ fun FluidAppIcon(
         Box(
             modifier = Modifier
                 .size(iconSizeDp)
-                .clip(RoundedCornerShape(iconCornerRadiusDp.coerceAtLeast(0).dp))
+                .clip(RoundedCornerShape(cornerRadius))
                 .background(MaterialTheme.colorScheme.surface)
                 .border(
                     1.dp,
                     MaterialTheme.colorScheme.outline,
-                    RoundedCornerShape(iconCornerRadiusDp.coerceAtLeast(0).dp)
+                    RoundedCornerShape(cornerRadius)
                 ),
             contentAlignment = Alignment.Center
         ) {

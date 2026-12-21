@@ -15,7 +15,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,32 +55,32 @@ fun InteractiveWidgetTile(
 
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(NothingColors.Red)
+            .clip(RoundedCornerShape(22.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(22.dp))
             .combinedClickable(
                 onClick = { resolve(forceChooser = false) },
                 onLongClick = { resolve(forceChooser = true) }
             )
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(9.dp).clip(CircleShape).background(Color.White))
-            Spacer(Modifier.width(10.dp))
+            Box(Modifier.size(7.dp).clip(CircleShape).background(NothingColors.Red))
+            Spacer(Modifier.width(9.dp))
             Column {
                 Text(
                     action.title.uppercase(),
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 12.sp,
-                    color = Color.White
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    boundTarget?.label ?: "Tap to link · Hold to change",
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 9.sp,
-                    color = Color.White.copy(alpha = 0.85f),
-                    maxLines = 1
+                    boundTarget?.label ?: "TAP TO CHOOSE  /  HOLD TO CHANGE",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
             }
         }
@@ -90,11 +89,11 @@ fun InteractiveWidgetTile(
     if (showMissingDialog) {
         AlertDialog(
             onDismissRequest = { showMissingDialog = false },
-            containerColor = Color(0xFF0D0D0D),
+            containerColor = MaterialTheme.colorScheme.surface,
             title = {
                 Text(
                     if (launchFailed) "${action.title} unavailable" else "${action.title} not found",
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontFamily = FontFamily.Monospace
                 )
             },
@@ -102,7 +101,7 @@ fun InteractiveWidgetTile(
                 Text(
                     if (launchFailed) "The selected app could not be opened. You can hold the tile to choose another app."
                     else action.missingMessage,
-                    color = Color(0xFFB1B3B3)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             },
             confirmButton = {
@@ -116,9 +115,13 @@ fun InteractiveWidgetTile(
     chooserCandidates?.let { candidates ->
         AlertDialog(
             onDismissRequest = { chooserCandidates = null },
-            containerColor = Color(0xFF0D0D0D),
+            containerColor = MaterialTheme.colorScheme.surface,
             title = {
-                Text("Choose ${action.title} app", color = Color.White, fontFamily = FontFamily.Monospace)
+                Text(
+                    "Choose ${action.title} app",
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontFamily = FontFamily.Monospace
+                )
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -132,7 +135,11 @@ fun InteractiveWidgetTile(
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(target.label, color = Color.White, modifier = Modifier.fillMaxWidth())
+                            Text(
+                                target.label,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
                     }
                 }

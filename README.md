@@ -11,8 +11,7 @@ gradle --no-daemon :app:assembleDebug
 ```
 
 The GitHub Actions **Build APK** workflow builds the installable APK and publishes
-it as `RadimOS-2.0.0`. The workflow artifact and release asset use the filename
-`RadimOS-2.0.0.apk`.
+the workflow artifact as `RadimOS-2.1.0`, containing `RadimOS-2.1.0.apk`.
 
 Install the APK, then choose **RadimOS** as the device's default Home app. The
 optional double-tap screen-lock gesture requires enabling the Radim screen-lock
